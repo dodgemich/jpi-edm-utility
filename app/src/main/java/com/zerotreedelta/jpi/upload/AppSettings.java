@@ -2,7 +2,6 @@ package com.zerotreedelta.jpi.upload;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.net.Uri;
 
 import androidx.preference.PreferenceManager;
 
@@ -49,15 +48,6 @@ final class AppSettings {
 
     /** Tail number picked from the FlySto aircraft list (null = use the tail in the JPI header). */
     String flystoTail() { return s(R.string.pref_flysto_aircraft_key); }
-
-    Uri g5Folder() {
-        String v = s(R.string.pref_g5_folder_key);
-        return v == null ? null : Uri.parse(v);
-    }
-
-    void setG5Folder(Uri uri) {
-        p.edit().putString(ctx.getString(R.string.pref_g5_folder_key), uri == null ? null : uri.toString()).apply();
-    }
 
     boolean renameG5AfterUpload() { return p.getBoolean(ctx.getString(R.string.pref_g5_rename_key), false); }
 

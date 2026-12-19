@@ -1,6 +1,5 @@
 package com.zerotreedelta.jpi.upload;
 
-import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -62,7 +61,15 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
         Preference folder = findPreference(getString(R.string.pref_g5_folder_key));
         folder.setOnPreferenceClickListener(p -> {
-            pickFolder.launch(settings.g5Folder());
+            List<Uri> known = G5Card.known(requireContext());
+            pickFolder.launch(known.isEmpty() ? null : known.get(0));
+            return true;
+        });
+        Preference forget = findPreference(getString(R.string.pref_g5_forget_key));
+        forget.setOnPreferenceClickListener(p -> {
+            G5Card.forgetAll(requireContext());
+            updateFolderSummary();
+            toast("Forgot all cards - the next card inserted will ask for access");
             return true;
         });
         updateFolderSummary();
@@ -79,7 +86,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
     private void onFolderPicked(Uri uri) {
         if (uri == null) return;
-        G5Folders.persist(requireContext(), settings, uri);
+        G5Card.remember(requireContext(), uri);
         updateFolderSummary();
         boolean ok = new G5Card(requireContext(), uri).available();
         toast(ok ? "G5 log found on the card" : "No DATA_LOG*.CSV found there yet - check the folder");
@@ -87,8 +94,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
     private void updateFolderSummary() {
         Preference folder = findPreference(getString(R.string.pref_g5_folder_key));
-        Uri uri = settings.g5Folder();
-        folder.setSummary(uri == null ? getString(R.string.summary_g5_folder_none) : G5Folders.describe(uri));
+        List<Uri> known = G5Card.known(requireContext());
+        folder.setSummary(known.isEmpty() ? getString(R.string.summary_g5_folder_none)
+                : getResources().getQuantityString(R.plurals.summary_g5_folders, known.size(), known.size(), G5Card.describe(known.get(0))));
+        findPreference(getString(R.string.pref_g5_forget_key)).setEnabled(!known.isEmpty());
     }
 
     private void loadSavvyAircraft(final String token, final boolean verify) {
@@ -141,25 +150,5 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
     private void toast(String msg) {
         if (getContext() != null) Toast.makeText(getContext(), msg, Toast.LENGTH_LONG).show();
-    }
-
-    /** Persisted SAF grant helpers, shared with the home screen's "pick card" prompt. */
-    static final class G5Folders {
-        private G5Folders() { }
-
-        static void persist(android.content.Context ctx, AppSettings settings, Uri uri) {
-            try {
-                ctx.getContentResolver().takePersistableUriPermission(uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            } catch (SecurityException e) {
-                ctx.getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            }
-            settings.setG5Folder(uri);
-        }
-
-        static String describe(Uri uri) {
-            String id = Uri.decode(String.valueOf(uri.getLastPathSegment()));
-            return id.isEmpty() ? uri.toString() : id;
-        }
     }
 }

@@ -21,10 +21,13 @@ import androidx.recyclerview.widget.RecyclerView;
 public class MainActivity extends AppCompatActivity {
 
     private DownloadViewModel vm;
+    /** Plain folder picker (no removable card detected yet). */
     private final ActivityResultLauncher<Uri> pickFolder =
-            registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), uri -> {
-                if (uri != null) vm.folderPicked(uri);
-            });
+            registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), uri -> vm.folderPicked(uri));
+    /** Picker opened on the inserted card itself (StorageVolume.createOpenDocumentTreeIntent). */
+    private final ActivityResultLauncher<Intent> pickOnVolume =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r ->
+                    vm.folderPicked(r.getResultCode() == RESULT_OK && r.getData() != null ? r.getData().getData() : null));
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,11 +66,11 @@ public class MainActivity extends AppCompatActivity {
             if (s.busy()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         });
-        vm.needFolder().observe(this, need -> {
-            if (Boolean.TRUE.equals(need)) {
-                vm.folderPickHandled();
-                pickFolder.launch(null);
-            }
+        vm.cardPick().observe(this, pick -> {
+            if (pick == null) return;
+            vm.cardPickHandled();
+            if (pick.volume != null) pickOnVolume.launch(pick.volume.createOpenDocumentTreeIntent());
+            else pickFolder.launch(null);
         });
     }
 

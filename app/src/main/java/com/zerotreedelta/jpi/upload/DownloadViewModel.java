@@ -69,7 +69,7 @@ public class DownloadViewModel extends AndroidViewModel {
 
     private final StatusLog log = new StatusLog();
     private final MutableLiveData<Stage> stage = new MutableLiveData<>(Stage.IDLE);
-    private final MutableLiveData<Boolean> needFolder = new MutableLiveData<>(false);
+    private final MutableLiveData<CardPick> cardPick = new MutableLiveData<>();
     private final ExecutorService serialThread = Executors.newSingleThreadExecutor();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AppSettings settings;
@@ -85,6 +85,15 @@ public class DownloadViewModel extends AndroidViewModel {
     private volatile Stage current = Stage.IDLE;
     private volatile boolean skipRequested;
     private volatile boolean savvyFailed;
+    /** Volumes already offered in the picker this run, so a remount doesn't re-prompt endlessly. */
+    private final java.util.Set<String> promptedVolumes = new java.util.HashSet<>();
+
+    /** A request for the activity to open the folder picker; {@code volume} null = plain picker. */
+    static final class CardPick {
+        final StorageVolume volume;
+
+        CardPick(StorageVolume volume) { this.volume = volume; }
+    }
 
     public DownloadViewModel(@NonNull Application app) {
         super(app);
@@ -93,8 +102,8 @@ public class DownloadViewModel extends AndroidViewModel {
         volumeCallback = new StorageManager.StorageVolumeCallback() {
             @Override
             public void onStateChanged(@NonNull StorageVolume volume) {
-                if (current != Stage.WAIT_SD) return;
-                log.line("Storage " + volume.getDescription(getApplication()) + ": " + volume.getState());
+                if (current != Stage.WAIT_SD || volume.isPrimary()) return;
+                log.line("Storage \"" + volume.getDescription(getApplication()) + "\": " + volume.getState());
                 if (Environment.MEDIA_MOUNTED.equals(volume.getState())) worker.execute(() -> tryCard(false));
             }
         };
@@ -105,10 +114,10 @@ public class DownloadViewModel extends AndroidViewModel {
 
     LiveData<Stage> stage() { return stage; }
 
-    /** True when the user must pick the card folder (first run, or a different card). */
-    LiveData<Boolean> needFolder() { return needFolder; }
+    /** Set when the user must pick a card folder (first run, or a card the app hasn't seen). */
+    LiveData<CardPick> cardPick() { return cardPick; }
 
-    void folderPickHandled() { needFolder.setValue(false); }
+    void cardPickHandled() { cardPick.setValue(null); }
 
     @Override
     protected void onCleared() {
@@ -144,8 +153,14 @@ public class DownloadViewModel extends AndroidViewModel {
     }
 
     void folderPicked(Uri uri) {
-        SettingsFragment.G5Folders.persist(getApplication(), settings, uri);
-        log.line("G5 card folder set: " + SettingsFragment.G5Folders.describe(uri));
+        if (uri == null) {
+            log.line("No folder picked - press RESUME to try again, or SKIP.");
+            return;
+        }
+        G5Card.remember(getApplication(), uri);
+        boolean ok = new G5Card(getApplication(), uri).available();
+        log.line("Card folder remembered: " + G5Card.describe(uri)
+                + (ok ? "" : " - but no DATA_LOG*.CSV there (pick the card root or its Garmin folder)"));
         if (current == Stage.WAIT_SD) worker.execute(() -> tryCard(true));
     }
 
@@ -284,12 +299,8 @@ public class DownloadViewModel extends AndroidViewModel {
             log.line("");
             log.line(">>> Remove the USB serial cable and insert the G5 SD card reader <<<");
             setStage(Stage.WAIT_SD);
-            if (settings.g5Folder() == null) {
-                log.line("First time: pick the card (or its Garmin folder) when asked.");
-                needFolder.postValue(true);
-            } else {
-                tryCard(false);
-            }
+            promptedVolumes.clear();
+            tryCard(false);
         } else {
             if (settings.flystoEnabled() && settings.flystoToken() == null) log.line("FlySto token not set - skipped");
             finish();
@@ -318,23 +329,56 @@ public class DownloadViewModel extends AndroidViewModel {
 
     // ---------------------------------------------------------------- 3. SD card + FlySto
 
-    /** Called on the worker when a volume mounts, or on RESUME. */
+    /**
+     * Called on the worker when a volume mounts, on RESUME, and after a pick. Uses any remembered card that's
+     * mounted; otherwise offers the picker opened on the inserted card (one tap on "Use this folder").
+     */
     private void tryCard(boolean userAsked) {
         if (current != Stage.WAIT_SD) return;
-        G5Card card = new G5Card(getApplication(), settings.g5Folder());
-        if (!card.available()) {
-            if (userAsked) {
-                if (settings.g5Folder() == null) {
-                    needFolder.postValue(true);
-                } else {
-                    log.line("G5 card not found at " + SettingsFragment.G5Folders.describe(settings.g5Folder())
-                            + ". Insert the card and press RESUME - or pick it again in Settings if this is a different card.");
+        List<StorageVolume> removable = mountedRemovable();
+        // a freshly mounted card can take a moment before its files are visible to the documents provider
+        int attempts = removable.isEmpty() ? 1 : 3;
+        G5Card card = null;
+        for (int i = 0; i < attempts; i++) {
+            card = new G5Card(getApplication());
+            if (card.available() || current != Stage.WAIT_SD) break;
+            if (i < attempts - 1) {
+                try {
+                    Thread.sleep(1500);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
                 }
             }
+        }
+        if (current != Stage.WAIT_SD) return;
+        if (card != null && card.available()) {
+            setStage(Stage.MERGING);
+            mergeAndUpload(card);
             return;
         }
-        setStage(Stage.MERGING);
-        mergeAndUpload(card);
+        if (removable.isEmpty()) {
+            if (userAsked) log.line("No SD card found. Insert the G5 card reader - it's picked up automatically, or press RESUME.");
+            return;
+        }
+        for (StorageVolume v : removable) {
+            String id = v.getUuid() != null ? v.getUuid() : String.valueOf(v.getDescription(getApplication()));
+            if (!userAsked && promptedVolumes.contains(id)) continue;
+            promptedVolumes.add(id);
+            log.line("New card \"" + v.getDescription(getApplication()) + "\": allow access - tap \"Use this folder\""
+                    + " (or open Garmin first if the card root can't be used).");
+            cardPick.postValue(new CardPick(v));
+            return;
+        }
+        if (userAsked) log.line("No G5 log found on the inserted card(s). Press RESUME to retry, or SKIP.");
+    }
+
+    private List<StorageVolume> mountedRemovable() {
+        List<StorageVolume> out = new java.util.ArrayList<>();
+        for (StorageVolume v : storage.getStorageVolumes()) {
+            if (!v.isPrimary() && v.isRemovable() && Environment.MEDIA_MOUNTED.equals(v.getState())) out.add(v);
+        }
+        return out;
     }
 
     private void mergeAndUpload(G5Card card) {

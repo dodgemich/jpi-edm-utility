@@ -67,6 +67,11 @@
             android:summary="@string/summary_g5_folder_none"
             android:title="@string/text_g5_folder"
             app:iconSpaceReserved="false" />
+        <Preference
+            android:dependency="@string/pref_flysto_enabled_key"
+            android:key="@string/pref_g5_forget_key"
+            android:title="@string/text_g5_forget"
+            app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:dependency="@string/pref_flysto_enabled_key"

@@ -23,8 +23,13 @@
     <string name="text_flysto_token">FlySto - API Token</string>
     <string name="summary_flysto_token_permissions">Token permissions needed: Upload log files; Get processing state and created flights of an uploaded file; Export flight list or individual flights; Change flight tags; Get aircraft list</string>
     <string name="text_flysto_aircraft">FlySto - Aircraft</string>
-    <string name="text_g5_folder">G5 SD card folder</string>
-    <string name="summary_g5_folder_none">Not chosen - tap with the card inserted and pick the card (or its Garmin folder)</string>
+    <string name="text_g5_folder">G5 SD cards</string>
+    <string name="summary_g5_folder_none">No card yet - inserting a card during a run asks for access, or tap here with the card inserted and pick the card (or its Garmin folder)</string>
+    <plurals name="summary_g5_folders">
+        <item quantity="one">%1$d card remembered (%2$s). Tap to add another card.</item>
+        <item quantity="other">%1$d cards remembered, latest %2$s. Tap to add another card.</item>
+    </plurals>
+    <string name="text_g5_forget">Forget remembered cards</string>
     <string name="text_g5_rename">Rename G5 log after upload</string>
     <string name="summary_g5_rename">Renames DATA_LOG.CSV to DATA_LOG_yyyyMMdd_HHmmss.CSV so the next run scans a fresh file</string>
     <string name="text_start_fuel">Fuel at EDM fuel reset (gal, optional)</string>
@@ -40,6 +45,7 @@
     <string name="pref_flysto_token_key" translatable="false">flysto_token</string>
     <string name="pref_flysto_aircraft_key" translatable="false">flysto_aircraft</string>
     <string name="pref_g5_folder_key" translatable="false">g5_folder</string>
+    <string name="pref_g5_forget_key" translatable="false">g5_forget</string>
     <string name="pref_g5_rename_key" translatable="false">g5_rename</string>
     <string name="pref_start_fuel_key" translatable="false">start_fuel</string>
 </resources>
