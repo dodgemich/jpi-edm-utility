@@ -1,0 +1,18 @@
+// Platform-neutral JPI + G5 merge, FlySto and Savvy clients. Plain Java 11, no dependencies, so the same code runs
+// in the Android app and in the desktop harness (jpi-app/local/run.sh).
+apply plugin: 'java-library'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
+
+test {
+    // Sample flights live outside the repo; tests that need them are skipped when they're missing (e.g. in CI).
+    systemProperty 'samples.dir', System.getProperty('samples.dir', file("$rootDir/../samples").absolutePath)
+    testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat 'full' }
+}

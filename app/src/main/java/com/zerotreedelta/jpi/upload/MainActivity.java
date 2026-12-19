@@ -1,298 +1,88 @@
 package com.zerotreedelta.jpi.upload;
 
-import android.app.PendingIntent;
-import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
-import android.content.res.AssetManager;
-import android.hardware.usb.UsbDeviceConnection;
-import android.hardware.usb.UsbManager;
+import android.net.Uri;
 import android.os.Bundle;
-import android.os.Environment;
-import android.os.StrictMode;
-import android.preference.PreferenceManager;
-import android.telephony.IccOpenLogicalChannelResponse;
 import android.view.Menu;
-import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.TextView;
-import android.widget.ToggleButton;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
-import com.android.volley.DefaultRetryPolicy;
-import com.android.volley.NetworkResponse;
-import com.android.volley.Request;
-import com.android.volley.RequestQueue;
-import com.android.volley.Response;
-import com.android.volley.VolleyError;
-import com.android.volley.toolbox.JsonArrayRequest;
-import com.android.volley.toolbox.Volley;
-import com.hoho.android.usbserial.driver.UsbSerialDriver;
-import com.hoho.android.usbserial.driver.UsbSerialPort;
-import com.hoho.android.usbserial.driver.UsbSerialProber;
-import com.hoho.android.usbserial.util.SerialInputOutputManager;
+/** Home: status log plus START/STOP/RESUME and SKIP. The work itself lives in {@link DownloadViewModel}. */
+public class MainActivity extends AppCompatActivity {
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.text.SimpleDateFormat;
-import java.util.Arrays;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-
-public class MainActivity extends AppCompatActivity implements SharedPreferences.OnSharedPreferenceChangeListener {
-
-    private enum UsbPermission { Unknown, Requested, Granted, Denied }
-    // private static final String INTENT_ACTION_GRANT_USB = BuildConfig.APPLICATION_ID + ".GRANT_USB";
-    private static final String INTENT_ACTION_GRANT_USB = "com.zerotreedelta.jpi.upload.GRANT_USB";
-
-
-    private final ExecutorService mExecutor = Executors.newSingleThreadExecutor();
-    private SerialInputOutputManager mSerialIoManager;
-
-    private File outputFile;
-
-
-    private final SerialInputOutputManager.Listener mListener =
-            new SerialInputOutputManager.Listener() {
-
-                @Override
-                public void onRunError(final Exception e) {
-                    MainActivity.this.runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            MainActivity.this.updateConsoleStatus(e.getMessage());
-                        }
-                    });
-                }
-
-                @Override
-                public void onStatusMessage(final String data) {
-                    MainActivity.this.runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            MainActivity.this.updateConsoleStatus(data);
-                        }
-                    });
-                }
-
-                @Override
-                public void onCompletion(){
-                    MainActivity.this.runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            try {
-                                TextView consoleView = (TextView) findViewById(R.id.consoleText);
-                                consoleView.append("File saved to : \n"+outputFile.getAbsolutePath()+"\n");
-                                MainActivity.this.submitToSavvy();
-                            } catch(IOException e){
-
-                            }
-                            final ToggleButton button = findViewById(R.id.start_stop);
-                            button.setChecked(false);
-                        }
-                    });
-                }
-            };
-
-    private void updateConsoleStatus(String data) {
-        TextView consoleView = (TextView) findViewById(R.id.consoleText);
-        consoleView.append(data);
-    }
-
-
+    private DownloadViewModel vm;
+    private final ActivityResultLauncher<Uri> pickFolder =
+            registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), uri -> {
+                if (uri != null) vm.folderPicked(uri);
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        Insets.padForSystemBars(findViewById(R.id.root));
+        setSupportActionBar(findViewById(R.id.toolbar));
 
-        final ToggleButton button = findViewById(R.id.start_stop);
-        button.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                ToggleButton b = (ToggleButton) v;
-                boolean isChecked = ((ToggleButton) v).isChecked();
-                if(isChecked) {
-                    serialFun();
-                } else {
-                    if(mSerialIoManager!=null) {
-                        mSerialIoManager.stop();
-                    }
-                }
-                // Code here executes on main thread after user presses button
+        vm = new ViewModelProvider(this).get(DownloadViewModel.class);
+
+        RecyclerView list = findViewById(R.id.log);
+        LinearLayoutManager lm = new LinearLayoutManager(this);
+        lm.setStackFromEnd(true);
+        list.setLayoutManager(lm);
+        list.setItemAnimator(null);
+        LogAdapter adapter = new LogAdapter();
+        list.setAdapter(adapter);
+        vm.lines().observe(this, lines -> {
+            // follow the tail unless the user scrolled up to read
+            boolean atBottom = !list.canScrollVertically(1);
+            adapter.submit(lines);
+            if (atBottom && adapter.getItemCount() > 0) list.scrollToPosition(adapter.getItemCount() - 1);
+        });
+
+        Button main = findViewById(R.id.main_button);
+        Button skip = findViewById(R.id.skip_button);
+        TextView stage = findViewById(R.id.stage);
+        main.setOnClickListener(v -> vm.mainButton());
+        skip.setOnClickListener(v -> vm.skip());
+        vm.stage().observe(this, s -> {
+            stage.setText(s.label);
+            main.setText(s == DownloadViewModel.Stage.WAIT_SD ? R.string.button_resume
+                    : s.busy() ? R.string.button_stop : R.string.button_start);
+            skip.setVisibility(s == DownloadViewModel.Stage.SAVVY || s == DownloadViewModel.Stage.WAIT_SD ? View.VISIBLE : View.GONE);
+            // keep the screen on while something is running
+            if (s.busy()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+        vm.needFolder().observe(this, need -> {
+            if (Boolean.TRUE.equals(need)) {
+                vm.folderPickHandled();
+                pickFolder.launch(null);
             }
         });
-        setupSharedPreferences();
-
     }
-
-    private void setupSharedPreferences() {
-        SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
-        sharedPreferences.registerOnSharedPreferenceChangeListener(this);
-    }
-
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        MenuInflater menuInflater = getMenuInflater();
-        menuInflater.inflate(R.menu.settings_menu, menu);
+        getMenuInflater().inflate(R.menu.settings_menu, menu);
         return true;
     }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
-        int id = item.getItemId();
-        if (id == R.id.action_settings) {
-            Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
-            startActivity(intent);
+        if (item.getItemId() == R.id.action_settings) {
+            startActivity(new Intent(this, SettingsActivity.class));
             return true;
         }
         return super.onOptionsItemSelected(item);
     }
-
-    @Override
-    public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
-
-    }
-
-
-
-
-
-
-    private void serialFun(){
-        TextView consoleView = (TextView) findViewById(R.id.consoleText);
-
-        SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
-        final Boolean isFast = sharedPreferences.getBoolean(getString(R.string.pref_jpi_speed_key), false);
-
-        int baud = 9600;
-        if(isFast){
-            baud = 19200;
-        }
-        consoleView.append("Using speed of : "+baud+"\n");
-        consoleView.append("NOTE : JPI must be set to Fast?="+(isFast?"Y":"N")+"\n\n");
-
-        // Find all available drivers from attached devices.
-        UsbManager manager = (UsbManager) getSystemService(Context.USB_SERVICE);
-        List<UsbSerialDriver> availableDrivers = UsbSerialProber.getDefaultProber().findAllDrivers(manager);
-        if(availableDrivers==null) {
-            consoleView.append("No USB-serial adapters connected, exiting.\n");
-            final ToggleButton button = findViewById(R.id.start_stop);
-            button.setChecked(false);
-            return;
-        } else if (availableDrivers.isEmpty()) {
-            consoleView.append("No compatible USB-serial adapters, exiting.\n");
-            final ToggleButton button = findViewById(R.id.start_stop);
-            button.setChecked(false);
-            return;
-        } else {
-            consoleView.append("Adapter found.\n");
-        }
-
-// Open a connection to the first available driver.
-        UsbSerialDriver driver = availableDrivers.get(0);
-        consoleView.append("Adapter Info: \n");
-        consoleView.append("* Manufacturer: "+driver.getDevice().getManufacturerName() +"\n");
-        consoleView.append("* Name: "+driver.getDevice().getDeviceName() +"\n");
-        consoleView.append("* Id: "+driver.getDevice().getProductId() +"\n");
-
-        UsbDeviceConnection connection = manager.openDevice(driver.getDevice());
-
-        if(connection == null && !manager.hasPermission(driver.getDevice())) {
-            UsbPermission usbPermission = UsbPermission.Requested;
-            int flags = PendingIntent.FLAG_MUTABLE;
-            Intent intent = new Intent(INTENT_ACTION_GRANT_USB);
-            intent.setPackage(this.getPackageName());
-            PendingIntent usbPermissionIntent = PendingIntent.getBroadcast(this, 0, intent, flags);
-            consoleView.append("usb permissions requested");
-            manager.requestPermission(driver.getDevice(), usbPermissionIntent);
-//            return;
-        }
-        if(connection == null) {
-            if (!manager.hasPermission(driver.getDevice()))
-                consoleView.append("connection failed: permission denied");
-            else
-                consoleView.append("connection failed: open failed");
-            return;
-        }
-
-
-// Read some data! Most have just one port (port 0).
-        UsbSerialPort port = driver.getPorts().get(0);
-        try{
-            port.open(connection);
-            port.setParameters(baud, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE);
-            consoleView.append("Adapter connected.\n");
-
-            Date current = new Date();
-            SimpleDateFormat dateFileName = new SimpleDateFormat("yyyy-MM-dd_HHmmss");
-
-            outputFile = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), dateFileName.format(current)+".JPI");
-
-            mSerialIoManager = new SerialInputOutputManager(port, mListener, new FileOutputStream(outputFile));
-            mExecutor.submit(mSerialIoManager);
-
-            consoleView.append("\nListening for JPI\nPress STEP now to begin transfer \n");
-
-
-        } catch (IOException e) {
-            consoleView.append("Connection error\n");
-            consoleView.append(e.getMessage());
-            final ToggleButton button = findViewById(R.id.start_stop);
-            button.setChecked(false);
-            // Deal with error.
-        } finally {
-
-        }
-
-    }
-
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
-                .unregisterOnSharedPreferenceChangeListener(this);
-    }
-
-
-
-
-
-
-
-
-
-
-    private void submitToSavvy() throws IOException {
-
-        SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
-        String token = sharedPreferences.getString(getString(R.string.pref_savvy_api_token_key), null);
-        String aircraft = sharedPreferences.getString(getString(R.string.pref_savvy_aircraft_key), null);
-
-        if (token == null || aircraft == null) {
-            updateConsoleStatus("\nSavvy not configured, skipping upload");
-
-            return;
-        }
-        updateConsoleStatus("\nSavvy upload starting\n");
-
-        RequestQueue queue = Volley.newRequestQueue(getApplicationContext());
-        S3UploadManager s3UploadManager = new S3UploadManager(queue, (TextView) findViewById(R.id.consoleText), token, aircraft, outputFile);
-        s3UploadManager.startUploadProcess();
-    }
-
-
 }

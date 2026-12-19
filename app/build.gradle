@@ -4,7 +4,7 @@ android {
     compileSdk 36
     defaultConfig {
         applicationId "com.zerotreedelta.jpi.upload"
-        minSdkVersion 26
+        minSdkVersion 30
         targetSdkVersion 36
         versionCode 115
         versionName "1.15"
@@ -27,6 +27,10 @@ android {
         }
     }
     namespace 'com.zerotreedelta.jpi.upload'
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
 }
 
 dependencies {
@@ -37,6 +41,10 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'androidx.test.ext:junit:1.3.0'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
-    implementation 'com.android.volley:volley:1.2.1'
+    implementation project(':merge-core')
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel:2.11.1'
+    implementation 'androidx.lifecycle:lifecycle-livedata:2.11.1'
+    implementation 'androidx.documentfile:documentfile:1.1.0'
 
 }

@@ -3,10 +3,12 @@ on:
   push:
     branches:
       - master
+      - flysto
       - "dependabot/**"  # Triggers on any push to a dependabot branch
   pull_request:
     branches:
       - master
+      - flysto
 
 jobs:
   package-signed-aab:

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.zerotreedelta.merge.pipeline.FlightProcessorTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-19T22:23:41.229Z" hostname="Michaels-MacBook-Pro.local" time="1.147">
+  <properties/>
+  <testcase name="eachFlightOnceAndJuneHasNoG5" classname="com.zerotreedelta.merge.pipeline.FlightProcessorTest" time="0.001"/>
+  <testcase name="csvHasGarminHeaderFixedOffsetAndParkedBuffer" classname="com.zerotreedelta.merge.pipeline.FlightProcessorTest" time="0.005"/>
+  <testcase name="wrongRecordIntervalIsFlagged" classname="com.zerotreedelta.merge.pipeline.FlightProcessorTest" time="0.05"/>
+  <testcase name="csvIsDeterministic" classname="com.zerotreedelta.merge.pipeline.FlightProcessorTest" time="0.05"/>
+  <testcase name="offsetsMatchVerifiedRunWithinOneSample" classname="com.zerotreedelta.merge.pipeline.FlightProcessorTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
