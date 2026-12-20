@@ -20,8 +20,13 @@ public class JpiFileTest {
         assertEquals("N5503D", f.getTailNumber());
         assertEquals(700, f.getModel());
         assertEquals(Integer.valueOf(54), f.getFuelCapacityGal());
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 3, 22, 42), f.getDownloadClock());
+        assertEquals(1970.9, f.getDownloadEngineHours(), 0.001);
         List<JpiFlight> fl = f.getFlights();
         assertEquals(4, fl.size());
+        assertEquals(1969.2, fl.get(1).getEngineHoursStart(), 0.001);   // 2657
+        assertEquals(1970.1, fl.get(1).getEngineHoursEnd(), 0.001);     // = 2658 start
+        assertEquals(1970.9, fl.get(3).getEngineHoursEnd(), 0.001);     // last flight ends at the $T value
         assertEquals(2657, fl.get(1).getNumber());
         assertEquals(Instant.parse("2026-12-03T19:12:10Z"), fl.get(1).getStart());
         assertEquals(558, fl.get(1).size());

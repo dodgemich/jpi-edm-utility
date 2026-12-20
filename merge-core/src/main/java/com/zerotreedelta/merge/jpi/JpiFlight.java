@@ -29,6 +29,7 @@ public class JpiFlight {
     private final List<int[]> records;
     private final int headerWord3;
     private final int headerWord4;
+    private Double engineHoursEnd;
 
     public JpiFlight(int number, Instant start, int intervalSec, List<int[]> records, int headerWord3, int headerWord4) {
         this.number = number;
@@ -45,6 +46,17 @@ public class JpiFlight {
     public int size() { return records.size(); }
     public int getHeaderWord3() { return headerWord3; }
     public int getHeaderWord4() { return headerWord4; }
+
+    /** EDM engine-hours counter at the start of this flight (header word 4, tenths of an hour). */
+    public double getEngineHoursStart() { return headerWord4 / 10.0; }
+
+    /**
+     * Counter at the end of this flight: the next flight's start value, or the download's $T value for the last
+     * flight in the file. Null when unknown.
+     */
+    public Double getEngineHoursEnd() { return engineHoursEnd; }
+
+    void setEngineHoursEnd(Double hours) { this.engineHoursEnd = hours; }
 
     public Instant getEnd() { return start.plusSeconds((long) records.size() * intervalSec); }
 
@@ -85,8 +97,9 @@ public class JpiFlight {
 
     @Override
     public String toString() {
-        return String.format("#%d start=%s records=%d interval=%ds duration=%dm maxFF=%.1f fuelUsed=%.1f->%.1f",
+        return String.format(java.util.Locale.US, "#%d start=%s records=%d interval=%ds duration=%dm maxFF=%.1f fuelUsed=%.1f->%.1f edmHours=%.1f->%s",
                 number, start, size(), intervalSec, durationSec() / 60, maxFf(),
-                size() > 0 ? fuelUsed(0) : 0, size() > 0 ? fuelUsed(size() - 1) : 0);
+                size() > 0 ? fuelUsed(0) : 0, size() > 0 ? fuelUsed(size() - 1) : 0,
+                getEngineHoursStart(), engineHoursEnd == null ? "?" : String.format(java.util.Locale.US, "%.1f", engineHoursEnd));
     }
 }

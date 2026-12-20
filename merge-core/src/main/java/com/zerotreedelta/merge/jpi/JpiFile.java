@@ -34,6 +34,8 @@ public class JpiFile {
     private String tailNumber = "";
     private int model;
     private Integer fuelCapacityGal;
+    private LocalDateTime downloadClock;
+    private Double downloadEngineHours;
 
     public static JpiFile parse(Path path, ZoneId edmClockZone, Integer intervalOverride) throws IOException {
         return parse(Files.readAllBytes(path), edmClockZone, intervalOverride);
@@ -57,6 +59,18 @@ public class JpiFile {
                 // $F,<?>,<full-fuel capacity>,<?>,<K-factor>,<K-factor>  e.g. "$F,0, 54, 40,2872,2872"
                 int cap = parts.length > 2 ? parseIntSafe(parts[2]) : 0;
                 f.fuelCapacityGal = cap > 0 ? cap : null;
+            } else if (line.startsWith("$T")) {
+                // $T,<month>,<day>,<yy>,<hh>,<mm>,<engine hours x10>: EDM clock (minute resolution) and counter at download
+                if (parts.length > 6) {
+                    try {
+                        f.downloadClock = LocalDateTime.of(2000 + parseIntSafe(parts[3]), parseIntSafe(parts[1]),
+                                parseIntSafe(parts[2]), parseIntSafe(parts[4]), parseIntSafe(parts[5]));
+                    } catch (RuntimeException e) {
+                        f.downloadClock = null;
+                    }
+                    int h = parseIntSafe(parts[6]);
+                    f.downloadEngineHours = h > 0 ? h / 10.0 : null;
+                }
             } else if (line.startsWith("$C")) {
                 f.model = parseIntSafe(parts.length > 1 ? parts[1] : "0");
             } else if (line.startsWith("$D")) {
@@ -72,6 +86,10 @@ public class JpiFile {
             JpiFlight flight = decodeFlight(data, pos, len, edmClockZone, interval);
             if (flight != null) f.flights.add(flight);
             pos += len;
+        }
+        for (int i = 0; i < f.flights.size(); i++) {
+            JpiFlight cur = f.flights.get(i);
+            cur.setEngineHoursEnd(i + 1 < f.flights.size() ? f.flights.get(i + 1).getEngineHoursStart() : f.downloadEngineHours);
         }
         return f;
     }
@@ -147,6 +165,12 @@ public class JpiFile {
     public List<JpiFlight> getFlights() { return flights; }
     public String getTailNumber() { return tailNumber; }
     public int getModel() { return model; }
+
+    /** EDM clock when the download was made ($T header, minute resolution, EDM time zone); null if absent. */
+    public LocalDateTime getDownloadClock() { return downloadClock; }
+
+    /** EDM engine-hours counter at download ($T header); null if absent. */
+    public Double getDownloadEngineHours() { return downloadEngineHours; }
 
     /** Full-fuel capacity (gal) programmed in the EDM ($F header); null if absent. */
     public Integer getFuelCapacityGal() { return fuelCapacityGal; }

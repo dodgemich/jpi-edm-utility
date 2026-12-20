@@ -177,7 +177,9 @@ public class FlightProcessor {
         }
         String name = "log_" + DateTimeFormatter.ofPattern("yyMMdd_HHmmss").format(Instant.ofEpochSecond(a.outStart).atOffset(offset))
                 + "_" + tail + "_edm" + f.getNumber() + ".csv";
-        String report = a.describe() + "  Local time: " + zone + " (UTC" + offset + ")\n";
+        String report = a.describe() + "  Local time: " + zone + " (UTC" + offset + ")\n"
+                + "  EDM engine hours: " + f.getEngineHoursStart() + " -> "
+                + (f.getEngineHoursEnd() == null ? "?" : f.getEngineHoursEnd()) + "\n";
         if (sink != null) sink.save(name, csv.toByteArray(), report);
         log.line("  merged " + rows + " rows (" + (a.outEnd - a.outStart) / 60 + " min), local time " + zone.getId() + " " + offset);
 

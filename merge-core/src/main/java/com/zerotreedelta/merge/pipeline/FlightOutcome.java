@@ -31,12 +31,17 @@ public class FlightOutcome {
     public String url;
     public String message;
     public String csvName;
+    /** EDM engine-hours counter at the start / end of the flight (end null if unknown). */
+    public double engineHoursStart;
+    public Double engineHoursEnd;
 
     static FlightOutcome of(String file, JpiFlight f, FlightAligner.Result a, Status status, String url, String message) {
         FlightOutcome o = new FlightOutcome();
         o.file = file;
         o.flightNumber = f.getNumber();
         o.edmStart = f.getStart();
+        o.engineHoursStart = f.getEngineHoursStart();
+        o.engineHoursEnd = f.getEngineHoursEnd();
         if (a != null) {
             o.offsetSec = a.offsetSec;
             o.takeoffUtc = a.takeoffUtc();
