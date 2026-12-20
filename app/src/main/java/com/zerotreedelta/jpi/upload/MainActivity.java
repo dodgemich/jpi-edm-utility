@@ -39,9 +39,8 @@ public class MainActivity extends AppCompatActivity {
         vm = new ViewModelProvider(this).get(DownloadViewModel.class);
 
         RecyclerView list = findViewById(R.id.log);
-        LinearLayoutManager lm = new LinearLayoutManager(this);
-        lm.setStackFromEnd(true);
-        list.setLayoutManager(lm);
+        // lines fill from the top; once they reach the bottom the list follows the newest line
+        list.setLayoutManager(new LinearLayoutManager(this));
         list.setItemAnimator(null);
         LogAdapter adapter = new LogAdapter();
         list.setAdapter(adapter);
