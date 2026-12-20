@@ -79,10 +79,5 @@
             android:summary="@string/summary_g5_rename"
             android:title="@string/text_g5_rename"
             app:iconSpaceReserved="false" />
-        <EditTextPreference
-            android:dependency="@string/pref_flysto_enabled_key"
-            android:key="@string/pref_start_fuel_key"
-            android:title="@string/text_start_fuel"
-            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 </PreferenceScreen>

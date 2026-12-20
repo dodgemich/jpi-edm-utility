@@ -42,11 +42,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         interval.setSummaryProvider(p -> getString(R.string.summary_jpi_interval, String.valueOf(settings.recordIntervalSec())));
         interval.setOnBindEditTextListener(t -> t.setInputType(android.text.InputType.TYPE_CLASS_NUMBER));
 
-        EditTextPreference fuel = findPreference(getString(R.string.pref_start_fuel_key));
-        fuel.setSummaryProvider(p -> getString(R.string.summary_start_fuel,
-                settings.startFuelGal() == null ? "not set" : settings.startFuelGal() + " gal"));
-        fuel.setOnBindEditTextListener(t -> t.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
-                | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL));
 
         Preference savvyToken = findPreference(getString(R.string.pref_savvy_api_token_key));
         savvyToken.setOnPreferenceChangeListener((p, v) -> {

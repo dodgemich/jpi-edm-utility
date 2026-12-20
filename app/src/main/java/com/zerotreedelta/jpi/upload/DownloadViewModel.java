@@ -389,7 +389,6 @@ public class DownloadViewModel extends AndroidViewModel {
 
         FlightProcessor.Config cfg = new FlightProcessor.Config();
         cfg.intervalSec = settings.recordIntervalSec();
-        cfg.startFuelGal = settings.startFuelGal();
         cfg.tailNumber = settings.flystoTail();
         File outDir = new File(getApplication().getExternalFilesDir(null), "merged");
         //noinspection ResultOfMethodCallIgnored

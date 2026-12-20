@@ -45,7 +45,6 @@ public class FlightProcessor {
         public int intervalSec = 6;
         public Integer manualOffsetSec;
         public Integer onlyFlight;
-        public Double startFuelGal;
         /** Tail to tag/match in FlySto; null = the tail in the JPI header. */
         public String tailNumber;
         /** Upload even if FlySto seems to have the flight already. */
@@ -146,12 +145,13 @@ public class FlightProcessor {
         for (FlightAligner.Result a : aligned) {
             if (cancelled) throw new InterruptedIOException("cancelled");
             seen.add(a.flight.getNumber());
-            outcomes.add(processFlight(fileName, tail, a, g5));
+            outcomes.add(processFlight(fileName, tail, a, g5, jpi.getFuelCapacityGal()));
         }
         return outcomes;
     }
 
-    private FlightOutcome processFlight(String fileName, String tail, FlightAligner.Result a, G5Log g5) throws IOException {
+    private FlightOutcome processFlight(String fileName, String tail, FlightAligner.Result a, G5Log g5, Integer fuelCapacityGal)
+            throws IOException {
         JpiFlight f = a.flight;
         log.line("");
         log.line("Flight #" + f.getNumber() + ": EDM clock " + f.getStart() + ", offset " + signed(a.offsetSec) + "s");
@@ -168,7 +168,8 @@ public class FlightProcessor {
         wo.utcOffset = offset;
         wo.airframeName = tail;
         if (!g5.getSerialNumber().isEmpty()) wo.systemId = g5.getSerialNumber();
-        wo.startFuelGal = cfg.startFuelGal;
+        // fuel remaining = EDM full-fuel capacity - fuel used since the EDM counter was reset (at a fill)
+        wo.startFuelGal = fuelCapacityGal == null ? null : fuelCapacityGal.doubleValue();
         ByteArrayOutputStream csv = new ByteArrayOutputStream();
         int rows;
         try (Writer w = new OutputStreamWriter(csv, StandardCharsets.UTF_8)) {

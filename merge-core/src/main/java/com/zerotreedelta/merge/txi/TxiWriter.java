@@ -42,7 +42,10 @@ public class TxiWriter {
         public ZoneOffset utcOffset = ZoneOffset.UTC;
         public String airframeName = "N5503D";
         public String systemId = "JPIG5MERGE";
-        /** Fuel on board (gal) when the EDM's fuel-used counter was last reset; null = don't write fuel quantity. */
+        /**
+         * Fuel on board (gal) when the EDM's fuel-used counter was last reset (the EDM's programmed full-fuel
+         * capacity, from the JPI $F header); null = don't write fuel quantity.
+         */
         public Double startFuelGal;
         public double fuelLbsPerGal = 6.0;
     }

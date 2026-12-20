@@ -33,6 +33,7 @@ public class JpiFile {
     private final List<JpiFlight> flights = new ArrayList<>();
     private String tailNumber = "";
     private int model;
+    private Integer fuelCapacityGal;
 
     public static JpiFile parse(Path path, ZoneId edmClockZone, Integer intervalOverride) throws IOException {
         return parse(Files.readAllBytes(path), edmClockZone, intervalOverride);
@@ -52,6 +53,10 @@ public class JpiFile {
             String[] parts = body.split(",");
             if (line.startsWith("$U")) {
                 f.tailNumber = parts.length > 1 ? parts[1].replace("_", "").trim() : "";
+            } else if (line.startsWith("$F")) {
+                // $F,<?>,<full-fuel capacity>,<?>,<K-factor>,<K-factor>  e.g. "$F,0, 54, 40,2872,2872"
+                int cap = parts.length > 2 ? parseIntSafe(parts[2]) : 0;
+                f.fuelCapacityGal = cap > 0 ? cap : null;
             } else if (line.startsWith("$C")) {
                 f.model = parseIntSafe(parts.length > 1 ? parts[1] : "0");
             } else if (line.startsWith("$D")) {
@@ -142,4 +147,7 @@ public class JpiFile {
     public List<JpiFlight> getFlights() { return flights; }
     public String getTailNumber() { return tailNumber; }
     public int getModel() { return model; }
+
+    /** Full-fuel capacity (gal) programmed in the EDM ($F header); null if absent. */
+    public Integer getFuelCapacityGal() { return fuelCapacityGal; }
 }

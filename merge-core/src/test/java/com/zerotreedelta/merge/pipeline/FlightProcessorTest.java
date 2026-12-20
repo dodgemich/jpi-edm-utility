@@ -113,6 +113,36 @@ public class FlightProcessorTest {
         }
     }
 
+    /** Fuel on board = EDM capacity (54, $F header) - fuel used; the return leg carries on from the first leg. */
+    @Test
+    public void fuelQuantityFromEdmCapacity() {
+        double[] first = fuel("_edm2657.csv"), second = fuel("_edm2658.csv");
+        assertEquals(54.0, first[0], 0.11);
+        assertEquals(54.0 - 10.3, first[1], 0.11);
+        assertEquals(first[1], second[0], 0.11);
+        assertEquals(54.0 - 20.7, second[1], 0.11);
+    }
+
+    private static double[] fuel(String suffix) {
+        byte[] csv = null;
+        for (Map.Entry<String, byte[]> e : csvs.entrySet()) if (e.getKey().endsWith(suffix)) csv = e.getValue();
+        assertNotNull(csv);
+        String[] lines = new String(csv, StandardCharsets.UTF_8).split("\n");
+        List<String> h = new ArrayList<>();
+        for (String c : lines[2].split(",")) h.add(c.trim());
+        int l = h.indexOf("FQtyL"), r = h.indexOf("FQtyR");
+        Double firstQ = null, lastQ = null;
+        for (int i = 3; i < lines.length; i++) {
+            String[] v = lines[i].split(",", -1);
+            if (v[l].trim().isEmpty()) continue;
+            double q = Double.parseDouble(v[l]) + Double.parseDouble(v[r]);
+            if (firstQ == null) firstQ = q;
+            lastQ = q;
+        }
+        assertNotNull("no fuel quantity written", firstQ);
+        return new double[]{firstQ, lastQ};
+    }
+
     @Test
     public void csvIsDeterministic() throws Exception {
         Map<String, byte[]> again = new HashMap<>();

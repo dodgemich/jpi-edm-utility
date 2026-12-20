@@ -19,6 +19,7 @@ public class JpiFileTest {
         JpiFile f = JpiFile.parse(Samples.jpi("2026-12-03_164106.JPI").toPath(), ZoneOffset.UTC, null);
         assertEquals("N5503D", f.getTailNumber());
         assertEquals(700, f.getModel());
+        assertEquals(Integer.valueOf(54), f.getFuelCapacityGal());
         List<JpiFlight> fl = f.getFlights();
         assertEquals(4, fl.size());
         assertEquals(2657, fl.get(1).getNumber());

@@ -51,11 +51,4 @@ final class AppSettings {
 
     boolean renameG5AfterUpload() { return p.getBoolean(ctx.getString(R.string.pref_g5_rename_key), false); }
 
-    Double startFuelGal() {
-        try {
-            return Double.valueOf(s(R.string.pref_start_fuel_key));
-        } catch (RuntimeException e) {
-            return null;
-        }
-    }
 }

@@ -32,8 +32,6 @@
     <string name="text_g5_forget">Forget remembered cards</string>
     <string name="text_g5_rename">Rename G5 log after upload</string>
     <string name="summary_g5_rename">Renames DATA_LOG.CSV to DATA_LOG_yyyyMMdd_HHmmss.CSV so the next run scans a fresh file</string>
-    <string name="text_start_fuel">Fuel at EDM fuel reset (gal, optional)</string>
-    <string name="summary_start_fuel">Fills fuel-quantity columns as this minus EDM fuel used. Current: %s</string>
 
     <!-- preference keys (existing keys kept so current installs keep their settings) -->
     <string name="pref_jpi_speed_key" translatable="false">jpi_speed</string>
@@ -47,5 +45,4 @@
     <string name="pref_g5_folder_key" translatable="false">g5_folder</string>
     <string name="pref_g5_forget_key" translatable="false">g5_forget</string>
     <string name="pref_g5_rename_key" translatable="false">g5_rename</string>
-    <string name="pref_start_fuel_key" translatable="false">start_fuel</string>
 </resources>
