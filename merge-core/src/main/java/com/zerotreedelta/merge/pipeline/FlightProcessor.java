@@ -235,7 +235,11 @@ public class FlightProcessor {
     }
 
     private void tagFlight(String logId, String edmTag, FlightAligner.Result a) throws IOException {
-        flysto.updateTags(logId, Arrays.asList(edmTag, FlyStoClient.offsetTag(a.offsetSec)), FlyStoClient.OFFSET_TAG_PREFIX);
+        List<String> tags = new ArrayList<>(Arrays.asList(edmTag, FlyStoClient.offsetTag(a.offsetSec)));
+        if (a.flight.getEngineHoursEnd() != null) tags.add(FlyStoClient.hoursTag(a.flight.getEngineHoursEnd()));
+        if (flysto.updateTags(logId, tags, FlyStoClient.OFFSET_TAG_PREFIX, FlyStoClient.HOURS_TAG_PREFIX)) {
+            log.line("  tags: " + String.join(", ", tags));
+        }
     }
 
     /** Lat/lon at (or nearest after) the given time within the output span, NaN if no fix. */

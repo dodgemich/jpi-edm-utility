@@ -28,6 +28,7 @@ public class FlyStoClient {
 
     private static final String BASE = "https://www.flysto.net/public-api";
     public static final String OFFSET_TAG_PREFIX = "edm-offset";
+    public static final String HOURS_TAG_PREFIX = "edm-hrs-";
 
     private final String token;
     private final Http http = new Http();
@@ -76,6 +77,11 @@ public class FlyStoClient {
     /** Tag recording the EDM clock offset applied when merging, e.g. "edm-offset+415s". */
     public static String offsetTag(long offsetSec) {
         return OFFSET_TAG_PREFIX + (offsetSec >= 0 ? "+" : "") + offsetSec + "s";
+    }
+
+    /** Tag with the EDM engine-hours counter at the end of the flight, e.g. "edm-hrs-1970.9". */
+    public static String hoursTag(double hours) {
+        return HOURS_TAG_PREFIX + String.format(java.util.Locale.US, "%.1f", hours);
     }
 
     // ---- aircraft (settings) ----
@@ -220,17 +226,22 @@ public class FlyStoClient {
     }
 
     public boolean addTag(String logId, String tag) throws IOException {
-        return updateTags(logId, Collections.singletonList(tag), null);
+        return updateTags(logId, Collections.singletonList(tag));
     }
 
     /**
-     * Adds tags while keeping the user's own (the API replaces the whole list). Tags starting with replacePrefix
-     * are dropped first so a re-aligned flight doesn't collect stale offset tags. @return false if nothing changed
+     * Adds tags while keeping the user's own (the API replaces the whole list). Tags starting with any of
+     * replacePrefixes are dropped first so a re-aligned flight doesn't collect stale values. @return false if
+     * nothing changed
      */
-    public boolean updateTags(String logId, List<String> add, String replacePrefix) throws IOException {
+    public boolean updateTags(String logId, List<String> add, String... replacePrefixes) throws IOException {
         List<String> current = tags(logId);
         List<String> tags = new ArrayList<>();
-        for (String t : current) if (replacePrefix == null || !t.startsWith(replacePrefix) || add.contains(t)) tags.add(t);
+        for (String t : current) {
+            boolean stale = false;
+            for (String p : replacePrefixes) if (t.startsWith(p) && !add.contains(t)) stale = true;
+            if (!stale) tags.add(t);
+        }
         for (String t : add) if (!tags.contains(t)) tags.add(t);
         if (tags.equals(current)) return false;
         StringBuilder b = new StringBuilder("[");
