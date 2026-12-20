@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.zerotreedelta.merge.jpi.JpiFileTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-19T22:23:41.188Z" hostname="Michaels-MacBook-Pro.local" time="0.037">
+  <properties/>
+  <testcase name="decodesHeaderAndFlights" classname="com.zerotreedelta.merge.jpi.JpiFileTest" time="0.01"/>
+  <testcase name="egtHighByteUsesLowFieldSign" classname="com.zerotreedelta.merge.jpi.JpiFileTest" time="0.024"/>
+  <testcase name="oilProbeNotFittedIsConstant" classname="com.zerotreedelta.merge.jpi.JpiFileTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -2,21 +2,47 @@
     <string name="app_name">JPI EDM Utility</string>
     <string name="action_settings">Settings</string>
 
+    <!-- home -->
+    <string name="button_start">Start</string>
+    <string name="button_stop">Stop</string>
+    <string name="button_resume">Resume</string>
+    <string name="button_skip">Skip</string>
 
+    <!-- settings: titles -->
+    <string name="cat_jpi">JPI EDM</string>
+    <string name="cat_savvy">Savvy Aviation (optional)</string>
+    <string name="cat_flysto">FlySto (optional)</string>
+    <string name="text_jpi_speed">JPI Baud Rate - Fast</string>
+    <string name="text_jpi_interval">Record interval (seconds)</string>
+    <string name="summary_jpi_interval">EDM data-recording interval from its configuration (usually 6). Current: %s</string>
+    <string name="text_savvy_enabled">Upload engine data to Savvy</string>
     <string name="text_savvy_api_token">Savvy - API Token</string>
     <string name="text_savvy_aircraft">Savvy - Aircraft</string>
-    <string name="text_jpi_speed">JPI Baud Rate - Fast</string>
+    <string name="text_flysto_enabled">Merge with G5 card and upload to FlySto</string>
+    <string name="summary_flysto_enabled">After the download, prompts for the G5 SD card</string>
+    <string name="text_flysto_token">FlySto - API Token</string>
+    <string name="summary_flysto_token_permissions">Token permissions needed: Upload log files; Get processing state and created flights of an uploaded file; Export flight list or individual flights; Change flight tags; Get aircraft list</string>
+    <string name="text_flysto_aircraft">FlySto - Aircraft</string>
+    <string name="text_g5_folder">G5 SD cards</string>
+    <string name="summary_g5_folder_none">No card yet - inserting a card during a run asks for access, or tap here with the card inserted and pick the card (or its Garmin folder)</string>
+    <plurals name="summary_g5_folders">
+        <item quantity="one">%1$d card remembered (%2$s). Tap to add another card.</item>
+        <item quantity="other">%1$d cards remembered, latest %2$s. Tap to add another card.</item>
+    </plurals>
+    <string name="text_g5_forget">Forget remembered cards</string>
+    <string name="text_g5_rename">Rename G5 log after upload</string>
+    <string name="summary_g5_rename">Renames DATA_LOG.CSV to DATA_LOG_yyyyMMdd_HHmmss.CSV so the next run scans a fresh file</string>
 
-
-    <!-- Key name for storing size in SharedPreferences -->
+    <!-- preference keys (existing keys kept so current installs keep their settings) -->
     <string name="pref_jpi_speed_key" translatable="false">jpi_speed</string>
+    <string name="pref_jpi_interval_key" translatable="false">jpi_interval</string>
+    <string name="pref_savvy_enabled_key" translatable="false">savvy_enabled</string>
     <string name="pref_savvy_api_token_key" translatable="false">savvy_token</string>
     <string name="pref_savvy_aircraft_key" translatable="false">savvy_aircraft</string>
-
-
-    <string name="pref_startstop_button_key">start_stop</string>
-
-
-
-
+    <string name="pref_flysto_enabled_key" translatable="false">flysto_enabled</string>
+    <string name="pref_flysto_token_key" translatable="false">flysto_token</string>
+    <string name="pref_flysto_aircraft_key" translatable="false">flysto_aircraft</string>
+    <string name="pref_g5_folder_key" translatable="false">g5_folder</string>
+    <string name="pref_g5_forget_key" translatable="false">g5_forget</string>
+    <string name="pref_g5_rename_key" translatable="false">g5_rename</string>
 </resources>
