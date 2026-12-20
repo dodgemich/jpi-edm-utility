@@ -143,6 +143,32 @@ public class FlightProcessorTest {
         return new double[]{firstQ, lastQ};
     }
 
+    /** All sample downloads, with the phone time taken from the file name (START press, US Central). */
+    @Test
+    public void clockCheckQuietOnSamplesAndCatchesBigShift() throws Exception {
+        File[] files = new File(Samples.dir(), "jpi").listFiles((d, n) -> n.endsWith(".JPI"));
+        Arrays.sort(files);
+        java.time.format.DateTimeFormatter fn = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss");
+        for (long shift : new long[]{0, 600}) {
+            FlightProcessor.Config cfg = new FlightProcessor.Config();
+            FlightProcessor p = new FlightProcessor(cfg, ZoneLookup.fixed(ZoneId.of("America/Chicago")), null, line -> { }, null);
+            int checked = 0, warned = 0;
+            for (File f : files) {
+                if (f.length() == 0) continue;
+                cfg.downloadStartedUtc = java.time.LocalDateTime.parse(f.getName().substring(0, 17), fn)
+                        .atZone(ZoneId.of("America/Chicago")).toInstant().plusSeconds(shift);
+                for (FlightOutcome o : p.process(f.getName(), JpiFile.parse(f.toPath(), ZoneOffset.UTC, 6), Samples.g5())) {
+                    if (o.offsetSec == null) continue;
+                    checked++;
+                    if (o.clockWarning != null) warned++;
+                }
+            }
+            assertEquals(23, checked);
+            if (shift == 0) assertEquals("false alarms", 0, warned);
+            else assertEquals("a 10 min clock error must be flagged", 23, warned);
+        }
+    }
+
     @Test
     public void csvIsDeterministic() throws Exception {
         Map<String, byte[]> again = new HashMap<>();

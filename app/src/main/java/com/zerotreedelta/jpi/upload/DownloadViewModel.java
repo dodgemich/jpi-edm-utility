@@ -79,6 +79,8 @@ public class DownloadViewModel extends AndroidViewModel {
     private volatile SerialInputOutputManager serial;
     private volatile UsbSerialPort port;
     private volatile File jpiFile;
+    /** Phone time when the EDM's data started arriving (for the clock check against its $T stamp). */
+    private volatile java.time.Instant transferStartUtc;
     private volatile SavvyClient savvy;
     private volatile FlightProcessor processor;
     /** Authoritative stage for worker threads (LiveData's postValue lands later). */
@@ -217,6 +219,7 @@ public class DownloadViewModel extends AndroidViewModel {
             File dir = new File(ctx.getExternalFilesDir(null), "jpi");
             if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("can't create " + dir);
             jpiFile = new File(dir, name);
+            transferStartUtc = null;
             serial = new SerialInputOutputManager(port, serialListener, new FileOutputStream(jpiFile));
             serialThread.submit(serial);
             setStage(Stage.LISTENING);
@@ -230,7 +233,10 @@ public class DownloadViewModel extends AndroidViewModel {
     private final SerialInputOutputManager.Listener serialListener = new SerialInputOutputManager.Listener() {
         @Override
         public void onStatusMessage(String message) {
-            if (message.contains("Transfer started")) setStage(Stage.RECEIVING);
+            if (message.contains("Transfer started")) {
+                transferStartUtc = java.time.Instant.now();
+                setStage(Stage.RECEIVING);
+            }
             log.append(message);
         }
 
@@ -390,6 +396,7 @@ public class DownloadViewModel extends AndroidViewModel {
         FlightProcessor.Config cfg = new FlightProcessor.Config();
         cfg.intervalSec = settings.recordIntervalSec();
         cfg.tailNumber = settings.flystoTail();
+        cfg.downloadStartedUtc = transferStartUtc;
         File outDir = new File(getApplication().getExternalFilesDir(null), "merged");
         //noinspection ResultOfMethodCallIgnored
         outDir.mkdirs();

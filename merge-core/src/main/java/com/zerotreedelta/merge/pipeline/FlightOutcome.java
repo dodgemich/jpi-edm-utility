@@ -34,6 +34,8 @@ public class FlightOutcome {
     /** EDM engine-hours counter at the start / end of the flight (end null if unknown). */
     public double engineHoursStart;
     public Double engineHoursEnd;
+    /** Set when the aligned clock offset disagrees with the download time stamp (see FlightProcessor.Config). */
+    public String clockWarning;
 
     static FlightOutcome of(String file, JpiFlight f, FlightAligner.Result a, Status status, String url, String message) {
         FlightOutcome o = new FlightOutcome();
@@ -65,6 +67,6 @@ public class FlightOutcome {
     }
 
     public String summary() {
-        return "#" + flightNumber + " " + status.label + (url != null ? " " + url : "") + (message != null && url == null ? " (" + message + ")" : "");
+        return "#" + flightNumber + (clockWarning != null ? " [CLOCK CHECK]" : "") + " " + status.label + (url != null ? " " + url : "") + (message != null && url == null ? " (" + message + ")" : "");
     }
 }

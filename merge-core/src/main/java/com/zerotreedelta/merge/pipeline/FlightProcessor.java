@@ -52,6 +52,37 @@ public class FlightProcessor {
         public long duplicateToleranceSec = 5 * 60;
         public int processingPolls = 18;
         public long processingPollMs = 10_000;
+        /**
+         * Phone (UTC) time when the EDM download started: when data began arriving in the app, or the time in
+         * the .JPI file name (START press) as an approximation. Null = skip the clock check.
+         */
+        public Instant downloadStartedUtc;
+        /** Warn when the aligned offset is this far outside what the download time stamp allows. */
+        public long clockCheckToleranceSec = 120;
+    }
+
+    /**
+     * Offset range (true UTC - EDM clock, seconds) implied by the download: the EDM stamps its clock ($T) at
+     * download with minute resolution, so offset is in (phone - stamp - 60, phone - stamp].
+     */
+    static final class ClockWindow {
+        final long low;
+        final long high;
+
+        ClockWindow(long low, long high) {
+            this.low = low;
+            this.high = high;
+        }
+
+        /** Seconds the offset lies outside the window (0 inside). */
+        long miss(long offset) { return offset < low ? low - offset : offset > high ? offset - high : 0; }
+
+        static ClockWindow of(JpiFile jpi, Instant phoneUtc, ZoneId edmZone) {
+            if (jpi.getDownloadClock() == null || phoneUtc == null) return null;
+            long stamp = jpi.getDownloadClock().atZone(edmZone).toEpochSecond();
+            long d = phoneUtc.getEpochSecond() - stamp;
+            return new ClockWindow(d - 59, d);
+        }
     }
 
     private final Config cfg;
@@ -145,17 +176,28 @@ public class FlightProcessor {
         for (FlightAligner.Result a : aligned) {
             if (cancelled) throw new InterruptedIOException("cancelled");
             seen.add(a.flight.getNumber());
-            outcomes.add(processFlight(fileName, tail, a, g5, jpi.getFuelCapacityGal()));
+            outcomes.add(processFlight(fileName, tail, a, g5, jpi.getFuelCapacityGal(),
+                    ClockWindow.of(jpi, cfg.downloadStartedUtc, cfg.edmClockZone)));
         }
         return outcomes;
     }
 
-    private FlightOutcome processFlight(String fileName, String tail, FlightAligner.Result a, G5Log g5, Integer fuelCapacityGal)
-            throws IOException {
+    private FlightOutcome processFlight(String fileName, String tail, FlightAligner.Result a, G5Log g5, Integer fuelCapacityGal,
+                                        ClockWindow clock) throws IOException {
         JpiFlight f = a.flight;
         log.line("");
         log.line("Flight #" + f.getNumber() + ": EDM clock " + f.getStart() + ", offset " + signed(a.offsetSec) + "s");
         for (String n : a.notes) log.line("  note: " + n);
+        String clockLine = null, clockWarning = null;
+        if (clock != null) {
+            clockLine = "Clock check: download time stamp allows offset " + signed(clock.low) + ".." + signed(clock.high) + "s";
+            long miss = clock.miss(a.offsetSec);
+            if (miss > cfg.clockCheckToleranceSec) {
+                clockWarning = "aligned offset " + signed(a.offsetSec) + "s is " + miss + "s outside the download time stamp's "
+                        + signed(clock.low) + ".." + signed(clock.high) + "s - check the alignment (or the EDM clock was changed)";
+                log.line("  WARNING: " + clockWarning);
+            }
+        }
 
         // one fixed offset per file, from the zone at the takeoff position and time (like a Garmin unit)
         long when = a.takeoffUtc() != null ? a.takeoffUtc() : a.outStart;
@@ -179,12 +221,14 @@ public class FlightProcessor {
                 + "_" + tail + "_edm" + f.getNumber() + ".csv";
         String report = a.describe() + "  Local time: " + zone + " (UTC" + offset + ")\n"
                 + "  EDM engine hours: " + f.getEngineHoursStart() + " -> "
-                + (f.getEngineHoursEnd() == null ? "?" : f.getEngineHoursEnd()) + "\n";
+                + (f.getEngineHoursEnd() == null ? "?" : f.getEngineHoursEnd()) + "\n"
+                + (clockLine == null ? "" : "  " + clockLine + (clockWarning == null ? " (OK)" : "\n  WARNING: " + clockWarning) + "\n");
         if (sink != null) sink.save(name, csv.toByteArray(), report);
         log.line("  merged " + rows + " rows (" + (a.outEnd - a.outStart) / 60 + " min), local time " + zone.getId() + " " + offset);
 
         FlightOutcome out = FlightOutcome.of(fileName, f, a, FlightOutcome.Status.WRITTEN, null, null);
         out.csvName = name;
+        out.clockWarning = clockWarning;
         if (flysto == null) return out;
 
         String tag = FlyStoClient.edmTag(f.getNumber());
