@@ -111,6 +111,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     list.setEntries(names);
                     list.setEntryValues(ids);
                     if (ids.length == 1 && list.getValue() == null) list.setValue(ids[0]);
+                    refreshSummary(list);
                     if (verify) toast(ids.length == 0 ? "Savvy token OK, but no aircraft on the account" : "Savvy token verified");
                 });
             } catch (Exception e) {
@@ -135,12 +136,21 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     list.setEntries(names);
                     list.setEntryValues(tails);
                     if (tails.length == 1 && list.getValue() == null) list.setValue(tails[0]);
+                    refreshSummary(list);
                     if (verify) toast(tails.length == 0 ? "FlySto token OK, no aircraft yet (the first upload creates it)" : "FlySto token verified");
                 });
             } catch (Exception e) {
                 if (verify) main.post(() -> toast("Unable to verify FlySto token: " + e.getMessage()));
             }
         });
+    }
+
+    /**
+     * The entries arrive after the screen is drawn, and setEntries() doesn't redraw: the summary would keep
+     * saying "Not set" (and re-picking the saved aircraft doesn't redraw either, since the value is unchanged).
+     */
+    private static void refreshSummary(ListPreference list) {
+        list.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
     }
 
     private void toast(String msg) {
